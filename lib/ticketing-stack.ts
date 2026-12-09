@@ -105,8 +105,15 @@ export class TicketingStack extends cdk.Stack {
 
     // Subscriptions
 
+    // Q2 UPDATE only add-event messages whose event_type attribute is Concert, Comedy or Sport reach lambdaA. anything else is ignored by SNS
+    // (lambdaA is not invoked). Order messages have no event_type attribute, so they are filtered out here too.
     ticketingTopic.addSubscription(
       new subs.LambdaSubscription(lambdaA, {
+        filterPolicy: {
+          event_type: sns.SubscriptionFilter.stringFilter({
+            allowlist: ["Concert", "Comedy", "Sport"],
+          }),
+        },
       })
     );
 
