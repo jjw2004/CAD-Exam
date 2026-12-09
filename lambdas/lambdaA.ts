@@ -17,6 +17,14 @@ export const handler: SNSHandler = async (event) => {
     const eventType =
       record.Sns.MessageAttributes.event_type.Value.toString() as EventType;
 
+    // Q3 a sport event cannot be held in a theatre venue. throwing fails the invocation, so nothing is written to the table and
+    // the lambda service sends the message to FailedEventsQ (onFailure destination).
+    if (eventType === "Sport" && venueType === "Theatre") {
+      throw new Error(
+        `Invalid event ${message.id}: a Sport event cannot be held in a Theatre venue`
+      );
+    }
+
     const eventItem: DBEventItem = {
       id: message.id,
       title: message.title,
