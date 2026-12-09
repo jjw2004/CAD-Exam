@@ -125,6 +125,20 @@ export class TicketingStack extends cdk.Stack {
       })
     );
 
+    // Q4 - NEW - only order messages go to OrdersQ. This is a body filter
+    // a message passes only if its body has an orderId property, so
+    // add-event messages (id, title, ...) never reach lambdaC.
+    ticketingTopic.addSubscription(
+      new subs.SqsSubscription(ordersQueue, {
+        filterPolicyWithMessageBody: {
+          orderId: sns.FilterOrPolicy.filter(
+            sns.SubscriptionFilter.existsFilter()
+          ),
+        },
+      })
+    );
+
+
     // Event sources
 
     // Q3 NEWFailedEventsQ goes to lambdaB
@@ -134,6 +148,16 @@ export class TicketingStack extends cdk.Stack {
     });
 
     lambdaB.addEventSource(failedEventsEventSource);
+
+    // Q4 - NEW - OrdersQ --> lambdaC. Orders are received in batches, which
+    // keeps the number of concurrent lambdaC instances (and cost) down when
+    // order volumes spike.
+    const ordersEventSource = new events.SqsEventSource(ordersQueue, {
+      batchSize: 5,
+      maxBatchingWindow: cdk.Duration.seconds(5),
+    });
+
+    lambdaC.addEventSource(ordersEventSource);
 
     // Permissions
 
