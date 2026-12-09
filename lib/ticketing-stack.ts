@@ -125,9 +125,8 @@ export class TicketingStack extends cdk.Stack {
       })
     );
 
-    // Q4 - NEW - only order messages go to OrdersQ. This is a body filter
-    // a message passes only if its body has an orderId property, so
-    // add-event messages (id, title, ...) never reach lambdaC.
+    // Q4 only order messages go to OrdersQ. This is a body filter a message passes only if its body has an orderId property, so
+    // add-event messages (id, title, etc) never reach lambdaC.
     ticketingTopic.addSubscription(
       new subs.SqsSubscription(ordersQueue, {
         filterPolicyWithMessageBody: {
@@ -149,9 +148,7 @@ export class TicketingStack extends cdk.Stack {
 
     lambdaB.addEventSource(failedEventsEventSource);
 
-    // Q4 - NEW - OrdersQ --> lambdaC. Orders are received in batches, which
-    // keeps the number of concurrent lambdaC instances (and cost) down when
-    // order volumes spike.
+    // Q4 NEW OrdersQ lambdaC. Orders are received in batches, which keeps the number of concurrent lambdaC instances (and cost) down when order volumes spike.
     const ordersEventSource = new events.SqsEventSource(ordersQueue, {
       batchSize: 5,
       maxBatchingWindow: cdk.Duration.seconds(5),
@@ -160,6 +157,15 @@ export class TicketingStack extends cdk.Stack {
     lambdaC.addEventSource(ordersEventSource);
 
     // Permissions
+
+    // Q5 Part B Orders table stream lambdaD (the event source also gives lambdaD permission to read the stream)
+    const ordersStreamEventSource = new events.DynamoEventSource(ordersTable, {
+      startingPosition: lambda.StartingPosition.LATEST,
+      batchSize: 5,
+      retryAttempts: 2,
+    });
+
+    lambdaD.addEventSource(ordersStreamEventSource);
 
     eventsTable.grantReadWriteData(lambdaA);
 
